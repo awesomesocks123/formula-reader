@@ -1,0 +1,1226 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sheets Formula Parser + Apps Script Converter</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Syne:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      :root {
+        --bg: #0f0f0f;
+        --surface: #1a1a1a;
+        --surface2: #242424;
+        --surface3: #2a2a2a;
+        --border: #2e2e2e;
+        --border2: #3a3a3a;
+        --text: #e8e6e0;
+        --muted: #888;
+        --hint: #555;
+        --mono: "JetBrains Mono", monospace;
+        --sans: "Syne", sans-serif;
+      }
+      body {
+        background: var(--bg);
+        color: var(--text);
+        font-family: var(--sans);
+        min-height: 100vh;
+        padding: 2rem 1rem;
+      }
+      .container {
+        max-width: 860px;
+        margin: 0 auto;
+      }
+      header {
+        margin-bottom: 2rem;
+      }
+      header h1 {
+        font-size: 1.6rem;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+      }
+      header p {
+        font-size: 0.8rem;
+        color: var(--muted);
+        margin-top: 4px;
+        font-family: var(--mono);
+      }
+      textarea {
+        width: 100%;
+        min-height: 100px;
+        background: var(--surface2);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 12px;
+        font-family: var(--mono);
+        font-size: 13px;
+        color: var(--text);
+        resize: vertical;
+        outline: none;
+        line-height: 1.6;
+      }
+      textarea::placeholder {
+        color: var(--hint);
+      }
+      textarea:focus {
+        border-color: var(--border2);
+      }
+      .input-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 1rem;
+        margin-bottom: 1rem;
+      }
+      .actions {
+        display: flex;
+        gap: 8px;
+        margin-top: 10px;
+        flex-wrap: wrap;
+      }
+      button {
+        padding: 8px 18px;
+        font-family: var(--sans);
+        font-size: 13px;
+        font-weight: 500;
+        border-radius: 8px;
+        border: 1px solid var(--border2);
+        background: var(--surface2);
+        color: var(--text);
+        cursor: pointer;
+        transition: background 0.15s;
+      }
+      button:hover {
+        background: var(--surface3);
+      }
+      button.primary {
+        background: #1a2e1a;
+        border-color: #2e5c2e;
+        color: #5ab865;
+      }
+      button.primary:hover {
+        background: #1f3a1f;
+      }
+      .examples-label {
+        font-size: 11px;
+        color: var(--hint);
+        margin: 10px 0 6px;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+      }
+      .pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .pill {
+        font-family: var(--mono);
+        font-size: 11px;
+        padding: 4px 10px;
+        border-radius: 20px;
+        background: var(--surface2);
+        border: 1px solid var(--border);
+        color: var(--muted);
+        cursor: pointer;
+        transition: all 0.15s;
+      }
+      .pill:hover {
+        border-color: var(--border2);
+        color: var(--text);
+      }
+      .tabs {
+        display: flex;
+        border-bottom: 1px solid var(--border);
+        margin-bottom: 1rem;
+      }
+      .tab {
+        padding: 10px 20px;
+        font-size: 13px;
+        font-weight: 500;
+        cursor: pointer;
+        color: var(--muted);
+        border-bottom: 2px solid transparent;
+        margin-bottom: -1px;
+        transition:
+          color 0.15s,
+          border-color 0.15s;
+      }
+      .tab.active {
+        color: var(--text);
+        border-bottom-color: #4ecda0;
+      }
+      .tab:hover:not(.active) {
+        color: var(--text);
+      }
+      .tab-panel {
+        display: none;
+      }
+      .tab-panel.active {
+        display: block;
+      }
+      #output {
+        margin-top: 1rem;
+      }
+      .summary {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-left: 3px solid #4ecda0;
+        border-radius: 8px;
+        padding: 12px 16px;
+        font-size: 13px;
+        color: var(--muted);
+        line-height: 1.7;
+        margin-bottom: 1rem;
+      }
+      .summary strong {
+        color: var(--text);
+        font-weight: 500;
+      }
+      .node {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        margin-bottom: 10px;
+        overflow: hidden;
+      }
+      .node-header {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 14px;
+        cursor: pointer;
+        transition: background 0.1s;
+      }
+      .node-header:hover {
+        background: var(--surface2);
+      }
+      .fn-badge {
+        font-family: var(--mono);
+        font-size: 11px;
+        font-weight: 500;
+        padding: 3px 9px;
+        border-radius: 6px;
+        letter-spacing: 0.05em;
+        flex-shrink: 0;
+      }
+      .fn-desc {
+        font-size: 13px;
+        color: var(--muted);
+        flex: 1;
+      }
+      .chevron {
+        font-size: 11px;
+        color: var(--hint);
+        transition: transform 0.2s;
+      }
+      .node-body {
+        padding: 12px 14px;
+        border-top: 1px solid var(--border);
+      }
+      .arg-row {
+        display: flex;
+        gap: 10px;
+        margin-bottom: 12px;
+        align-items: flex-start;
+      }
+      .arg-row:last-child {
+        margin-bottom: 0;
+      }
+      .arg-num {
+        font-family: var(--mono);
+        font-size: 10px;
+        color: var(--hint);
+        min-width: 16px;
+        padding-top: 4px;
+      }
+      .arg-content {
+        flex: 1;
+      }
+      .arg-label {
+        font-size: 11px;
+        color: var(--muted);
+        margin-bottom: 4px;
+      }
+      .arg-val {
+        font-family: var(--mono);
+        font-size: 12px;
+        background: var(--surface2);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 5px 10px;
+        color: var(--text);
+        word-break: break-all;
+        line-height: 1.5;
+      }
+      .nested-fn {
+        margin-top: 6px;
+      }
+      .op-tag {
+        display: inline-block;
+        font-family: var(--mono);
+        font-size: 11px;
+        padding: 2px 7px;
+        border-radius: 4px;
+        background: #0d1f33;
+        color: #5aabf0;
+        margin-right: 4px;
+      }
+      .op-meaning {
+        font-size: 11px;
+        color: var(--muted);
+      }
+      .script-wrap {
+        position: relative;
+      }
+      .copy-btn {
+        position: absolute;
+        top: 12px;
+        right: 12px;
+        padding: 5px 12px;
+        font-size: 11px;
+        border-radius: 6px;
+        background: var(--surface3);
+        border: 1px solid var(--border2);
+        color: var(--muted);
+        cursor: pointer;
+        font-family: var(--mono);
+      }
+      .copy-btn:hover {
+        color: var(--text);
+      }
+      pre {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 1.5rem;
+        font-family: var(--mono);
+        font-size: 12px;
+        line-height: 1.9;
+        overflow-x: auto;
+        color: #c9c5bb;
+        white-space: pre;
+      }
+      .ck {
+        color: #9b8ef5;
+      }
+      .cf {
+        color: #5aabf0;
+      }
+      .cs {
+        color: #4ecda0;
+      }
+      .cm {
+        color: #555;
+      }
+      .error-box {
+        background: #2a1010;
+        border: 1px solid #5c2020;
+        border-radius: 8px;
+        padding: 12px 16px;
+        font-size: 13px;
+        color: #f07070;
+        font-family: var(--mono);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <h1>Sheets Formula Parser</h1>
+        <p>paste formula → understand it → convert to Apps Script</p>
+      </header>
+      <div class="input-card">
+        <textarea
+          id="fin"
+          placeholder='=IFERROR(VLOOKUP(A2, IMPORTRANGE("url", "Sheet!A:D"), 3, FALSE), "Not Found")'
+        ></textarea>
+        <div class="actions">
+          <button class="primary" onclick="runAll()">Parse + Convert</button>
+          <button onclick="clearAll()">Clear</button>
+        </div>
+        <div class="examples-label">Try an example</div>
+        <div class="pills">
+          <span class="pill" onclick="loadEx(0)"
+            >IFERROR + VLOOKUP + IMPORTRANGE</span
+          >
+          <span class="pill" onclick="loadEx(1)">FILTER + IMPORTRANGE</span>
+          <span class="pill" onclick="loadEx(2)">SUMIFS</span>
+          <span class="pill" onclick="loadEx(3)">INDEX + MATCH</span>
+          <span class="pill" onclick="loadEx(4)">IFS</span>
+        </div>
+      </div>
+      <div id="output"></div>
+    </div>
+    <script>
+      const EXAMPLES = [
+        `=IFERROR(VLOOKUP(A2,IMPORTRANGE("https://docs.google.com/spreadsheets/d/1XvFI8bO13sEs0WYk9puqeR7WYNmatWJmwBOcKIp1sxM/edit","Inventory!A:D"),3,FALSE),"Not Found")`,
+        `=FILTER(IMPORTRANGE("https://docs.google.com/spreadsheets/d/1XvFI8bO13sEs0WYk9puqeR7WYNmatWJmwBOcKIp1sxM/edit?usp=sharing","RSVP!E2:E100"),IMPORTRANGE("https://docs.google.com/spreadsheets/d/1XvFI8bO13sEs0WYk9puqeR7WYNmatWJmwBOcKIp1sxM/edit?usp=sharing","RSVP!E2:E100")<>"")`,
+        `=SUMIFS(D2:D100,A2:A100,"Electronics",C2:C100,"In Stock")`,
+        `=INDEX(B2:B100,MATCH(A2,A2:A100,0))`,
+        `=IFS(A2>100,"High",A2>50,"Medium",A2>0,"Low",TRUE,"Zero")`,
+      ];
+
+      const FUNC_INFO = {
+        FILTER: {
+          color: "teal",
+          desc: "Keeps only rows where a condition is true",
+          args: [
+            "Data to filter",
+            "Condition — TRUE keeps the row, FALSE removes it",
+          ],
+        },
+        IMPORTRANGE: {
+          color: "blue",
+          desc: "Pulls a range of data from another Google Sheet",
+          args: ["Spreadsheet URL or ID", "Range string e.g. Tab!A2:E100"],
+        },
+        VLOOKUP: {
+          color: "purple",
+          desc: "Finds a value in the first column of a table and returns another column from that row",
+          args: [
+            "Value to look up",
+            "Table range to search",
+            "Column number to return",
+            "FALSE = exact match / TRUE = approximate",
+          ],
+        },
+        XLOOKUP: {
+          color: "purple",
+          desc: "Modern VLOOKUP — can search any column and return any column",
+          args: [
+            "Value to find",
+            "Range to search in",
+            "Range to return",
+            "Value if not found",
+            "Match mode",
+            "Search mode",
+          ],
+        },
+        INDEX: {
+          color: "purple",
+          desc: "Returns the value at a specific row and column inside a range",
+          args: ["Range", "Row number", "Column number (optional)"],
+        },
+        MATCH: {
+          color: "purple",
+          desc: "Returns the position of a value inside a range",
+          args: [
+            "Value to find",
+            "Range to search",
+            "0 = exact match / 1 = approximate",
+          ],
+        },
+        IF: {
+          color: "amber",
+          desc: "Returns one value if a condition is true, another if false",
+          args: ["Condition to test", "Value if TRUE", "Value if FALSE"],
+        },
+        IFS: {
+          color: "amber",
+          desc: "Checks multiple conditions in order, returns value for the first true one",
+          args: [
+            "Condition 1",
+            "Value if condition 1 is true",
+            "Condition 2",
+            "Value if condition 2 is true",
+            "...more pairs...",
+          ],
+        },
+        IFERROR: {
+          color: "amber",
+          desc: "Returns a fallback value if the inner formula produces any error",
+          args: ["Formula to try", "What to show if it errors out"],
+        },
+        SUMIF: {
+          color: "green",
+          desc: "Adds up values only where a condition is met",
+          args: [
+            "Range to check the condition against",
+            "Condition",
+            "Range to sum (optional)",
+          ],
+        },
+        SUMIFS: {
+          color: "green",
+          desc: "Adds up values where multiple conditions are ALL met",
+          args: [
+            "Range to sum",
+            "Condition range 1",
+            "Condition 1",
+            "Condition range 2",
+            "Condition 2",
+            "...more pairs...",
+          ],
+        },
+        COUNTIF: {
+          color: "green",
+          desc: "Counts how many cells meet a single condition",
+          args: ["Range to check", "Condition"],
+        },
+        COUNTIFS: {
+          color: "green",
+          desc: "Counts cells where multiple conditions are all met",
+          args: ["Range 1", "Condition 1", "Range 2", "Condition 2", "..."],
+        },
+        QUERY: {
+          color: "coral",
+          desc: "Runs an SQL-like query on your data",
+          args: [
+            "Data range",
+            "Query string (SELECT, WHERE, ORDER BY…)",
+            "Number of header rows (optional)",
+          ],
+        },
+        SORT: {
+          color: "teal",
+          desc: "Sorts a range by one or more columns",
+          args: [
+            "Range to sort",
+            "Column index to sort by",
+            "TRUE = ascending / FALSE = descending",
+          ],
+        },
+        UNIQUE: {
+          color: "teal",
+          desc: "Returns only unique deduplicated rows from a range",
+          args: ["Range to deduplicate"],
+        },
+        ARRAYFORMULA: {
+          color: "pink",
+          desc: "Applies a formula across an entire column/range instead of a single cell",
+          args: ["Formula to apply to the whole range"],
+        },
+        TRIM: {
+          color: "gray",
+          desc: "Removes extra spaces from text",
+          args: ["Text to clean"],
+        },
+        LOWER: {
+          color: "gray",
+          desc: "Converts all characters to lowercase",
+          args: ["Text"],
+        },
+        UPPER: {
+          color: "gray",
+          desc: "Converts all characters to uppercase",
+          args: ["Text"],
+        },
+        CONCATENATE: {
+          color: "gray",
+          desc: "Joins multiple text values into one string",
+          args: ["Text 1", "Text 2", "..."],
+        },
+        LEFT: {
+          color: "gray",
+          desc: "Returns the first N characters from the left",
+          args: ["Text", "Number of characters"],
+        },
+        RIGHT: {
+          color: "gray",
+          desc: "Returns the last N characters from the right",
+          args: ["Text", "Number of characters"],
+        },
+        MID: {
+          color: "gray",
+          desc: "Returns characters from the middle of a string",
+          args: ["Text", "Start position", "Number of characters"],
+        },
+        SPLIT: {
+          color: "gray",
+          desc: "Splits text into separate columns using a delimiter",
+          args: ["Text", "Delimiter character"],
+        },
+        TEXT: {
+          color: "gray",
+          desc: "Formats a number or date as text using a pattern",
+          args: ["Value", "Format pattern e.g. MM/DD/YYYY"],
+        },
+        SUM: {
+          color: "green",
+          desc: "Adds up all values in a range",
+          args: ["Range or values"],
+        },
+        AVERAGE: {
+          color: "green",
+          desc: "Returns the mean average",
+          args: ["Range or values"],
+        },
+        MAX: {
+          color: "green",
+          desc: "Returns the largest value",
+          args: ["Range or values"],
+        },
+        MIN: {
+          color: "green",
+          desc: "Returns the smallest value",
+          args: ["Range or values"],
+        },
+        COUNT: {
+          color: "green",
+          desc: "Counts cells that contain numbers",
+          args: ["Range"],
+        },
+        COUNTA: {
+          color: "green",
+          desc: "Counts cells that are not empty",
+          args: ["Range"],
+        },
+        TODAY: { color: "blue", desc: "Returns today's date", args: [] },
+        NOW: {
+          color: "blue",
+          desc: "Returns the current date and time",
+          args: [],
+        },
+        DATE: {
+          color: "blue",
+          desc: "Builds a date value from year, month, day numbers",
+          args: ["Year", "Month", "Day"],
+        },
+        DAYS: {
+          color: "blue",
+          desc: "Calculates the number of days between two dates",
+          args: ["End date", "Start date"],
+        },
+        NETWORKDAYS: {
+          color: "blue",
+          desc: "Counts working days between two dates excluding weekends and holidays",
+          args: ["Start date", "End date", "Holidays range (optional)"],
+        },
+        INDIRECT: {
+          color: "coral",
+          desc: "Turns a text string into a live cell reference",
+          args: ["Text string e.g. 'Sheet1!B2'"],
+        },
+        OFFSET: {
+          color: "coral",
+          desc: "Returns a range shifted from a starting cell",
+          args: [
+            "Starting cell",
+            "Rows to shift",
+            "Columns to shift",
+            "Height (optional)",
+            "Width (optional)",
+          ],
+        },
+      };
+
+      const COLORS = {
+        teal: ["#0d2e22", "#4ecda0"],
+        blue: ["#0d1f33", "#5aabf0"],
+        purple: ["#1a1330", "#9b8ef5"],
+        amber: ["#2a1e06", "#f0a832"],
+        green: ["#0e2010", "#5ab865"],
+        coral: ["#2a1208", "#f07355"],
+        pink: ["#2a0f1e", "#e87aad"],
+        gray: ["#1e1e1e", "#a0a09a"],
+      };
+
+      const OPERATORS = {
+        "<>": "not equal to",
+        ">=": "gte",
+        "<=": "lte",
+        ">": "greater than",
+        "<": "less than",
+        "=": "equals",
+        "&": "join text",
+        "*": "multiply",
+        "/": "divide",
+        "+": "add",
+        "-": "subtract",
+        "^": "power",
+      };
+
+      function esc(s) {
+        return String(s)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;");
+      }
+
+      function splitTopArgs(str) {
+        const args = [];
+        let depth = 0,
+          cur = "",
+          inQ = false;
+        for (let i = 0; i < str.length; i++) {
+          const c = str[i];
+          if (c === '"') inQ = !inQ;
+          if (!inQ) {
+            if (c === "(") depth++;
+            else if (c === ")") depth--;
+            else if (c === "," && depth === 0) {
+              args.push(cur.trim());
+              cur = "";
+              continue;
+            }
+          }
+          cur += c;
+        }
+        if (cur.trim()) args.push(cur.trim());
+        return args;
+      }
+
+      function findClose(s, start) {
+        let d = 0;
+        for (let i = start; i < s.length; i++) {
+          if (s[i] === "(") d++;
+          else if (s[i] === ")") {
+            d--;
+            if (d === 0) return i;
+          }
+        }
+        return s.length - 1;
+      }
+
+      function getOps(expr) {
+        const ops = [],
+          opList = ["<>", ">=", "<=", ">", "<", "&", "*", "/", "+", "-", "^"];
+        let i = 0,
+          inQ = false,
+          depth = 0;
+        while (i < expr.length) {
+          const c = expr[i];
+          if (c === '"') {
+            inQ = !inQ;
+            i++;
+            continue;
+          }
+          if (!inQ) {
+            if (c === "(") {
+              depth++;
+              i++;
+              continue;
+            }
+            if (c === ")") {
+              depth--;
+              i++;
+              continue;
+            }
+            if (depth === 0) {
+              let hit = false;
+              for (const op of opList) {
+                if (expr.slice(i, i + op.length) === op) {
+                  if (!ops.includes(op)) ops.push(op);
+                  i += op.length;
+                  hit = true;
+                  break;
+                }
+              }
+              if (hit) continue;
+            }
+          }
+          i++;
+        }
+        return ops;
+      }
+
+      function parseExpr(raw) {
+        const s = raw.trim();
+        const m = s.match(/^([A-Z][A-Z0-9_]*)\(/);
+        if (m) {
+          const name = m[1];
+          const open = name.length;
+          const close = findClose(s, open);
+          const inner = s.slice(open + 1, close);
+          const rawArgs = splitTopArgs(inner);
+          const info = FUNC_INFO[name] || {
+            color: "gray",
+            desc: "Function — check Google Sheets docs for details",
+            args: [],
+          };
+          return {
+            type: "fn",
+            name,
+            info,
+            rawArgs,
+            children: rawArgs.map(parseExpr),
+          };
+        }
+        return { type: "val", value: s, ops: getOps(s) };
+      }
+
+      let uid = 0;
+      function nid() {
+        return "n" + uid++;
+      }
+
+      function renderNode(node, depth = 0) {
+        if (node.type === "val") {
+          let extra = "";
+          if (node.value === '""')
+            extra = ` <span style="font-size:11px;color:#555">(empty string — checks for blank cells)</span>`;
+          else if (node.ops.length)
+            extra =
+              " &nbsp;" +
+              node.ops
+                .map(
+                  (op) =>
+                    `<span class="op-tag">${esc(op)}</span><span class="op-meaning"> ${OPERATORS[op] || op}</span>`,
+                )
+                .join(" ");
+          return `<div style="padding:6px 0;font-family:var(--mono);font-size:12px;color:#a0a09a">${esc(node.value)}${extra}</div>`;
+        }
+        const { name, info, rawArgs, children } = node;
+        const [bg, tx] = COLORS[info.color] || COLORS.gray;
+        const id = nid();
+        const ml = depth > 0 ? `style="margin-left:${depth * 12}px"` : "";
+        const argsHtml =
+          rawArgs.length === 0
+            ? `<span style="font-size:12px;color:#555">No arguments needed.</span>`
+            : rawArgs
+                .map((arg, i) => {
+                  const label = info.args[i] || `Argument ${i + 1}`;
+                  const child = children[i];
+                  const isNested = child && child.type === "fn";
+                  return `<div class="arg-row"><span class="arg-num">${i + 1}</span><div class="arg-content"><div class="arg-label">${esc(label)}</div>${isNested ? `<div class="nested-fn">${renderNode(child, 0)}</div>` : `<div class="arg-val">${esc(arg)}</div>`}</div></div>`;
+                })
+                .join("");
+        return `<div class="node" ${ml}><div class="node-header" onclick="tog('${id}')"><span class="fn-badge" style="background:${bg};color:${tx}">${esc(name)}</span><span class="fn-desc">${esc(info.desc)}</span><span class="chevron" id="chv${id}">▾</span></div><div class="node-body" id="body${id}">${argsHtml}</div></div>`;
+      }
+
+      function tog(id) {
+        const b = document.getElementById("body" + id),
+          c = document.getElementById("chv" + id);
+        if (!b) return;
+        const hidden = b.style.display === "none";
+        b.style.display = hidden ? "" : "none";
+        c.style.transform = hidden ? "" : "rotate(-90deg)";
+      }
+
+      function allFns(node, list = []) {
+        if (node.type === "fn") {
+          list.push(node.name);
+          node.children.forEach((c) => allFns(c, list));
+        }
+        return list;
+      }
+
+      // ── script generator ──────────────────────────────────────────────────
+
+      function stripQ(s) {
+        s = s.trim();
+        if (
+          (s.startsWith('"') && s.endsWith('"')) ||
+          (s.startsWith("'") && s.endsWith("'"))
+        )
+          return s.slice(1, -1);
+        return s;
+      }
+
+      function parseRng(rStr) {
+        const c = stripQ(rStr);
+        const b = c.indexOf("!");
+        if (b >= 0) return { sheet: c.slice(0, b), range: c.slice(b + 1) };
+        return { sheet: null, range: c };
+      }
+
+      function extractImports(node, r = []) {
+        if (node.type === "fn") {
+          if (node.name === "IMPORTRANGE")
+            r.push({ url: node.rawArgs[0], range: node.rawArgs[1] });
+          node.children.forEach((c) => extractImports(c, r));
+        }
+        return r;
+      }
+
+      function writeHelper() {
+        return [
+          ``,
+          `// Helper — writes a 2D array to the sheet starting at DEST_CELL`,
+          `function writeResult(sheet, data) {`,
+          `  if (!data || data.length === 0) return;`,
+          `  const rows = data.length;`,
+          `  const cols = Array.isArray(data[0]) ? data[0].length : 1;`,
+          `  const norm = data.map(r => Array.isArray(r) ? r : [r]);`,
+          `  sheet.getRange(DEST_CELL).offset(0, 0, rows, cols).setValues(norm);`,
+          `}`,
+        ];
+      }
+
+      function generateScript(tree, original) {
+        const imports = extractImports(tree, []);
+        const fns = [...new Set(allFns(tree))];
+        const fnName =
+          fns[0].charAt(0) + fns[0].slice(1).toLowerCase() + "Formula";
+        const L = [];
+
+        L.push(
+          `// ─────────────────────────────────────────────────────────────`,
+        );
+        L.push(`// Apps Script equivalent of:`);
+        L.push(
+          `// ${original.slice(0, 110)}${original.length > 110 ? "..." : ""}`,
+        );
+        L.push(`//`);
+        L.push(`// HOW TO USE:`);
+        L.push(`//   1. Open your Google Sheet`);
+        L.push(`//   2. Extensions → Apps Script`);
+        L.push(`//   3. Paste this file, replacing any existing code`);
+        L.push(`//   4. Update CONFIG values below`);
+        L.push(`//   5. Click Run (▶) and authorize when prompted`);
+        L.push(
+          `// ─────────────────────────────────────────────────────────────`,
+        );
+        L.push(``);
+        L.push(
+          `// ── CONFIG — edit these ──────────────────────────────────────`,
+        );
+
+        imports.forEach((imp, i) => {
+          const url = stripQ(imp.url);
+          const { sheet, range } = parseRng(imp.range);
+          L.push(
+            `const SOURCE_URL_${i + 1}   = "${url.startsWith("http") ? url : "PASTE_YOUR_SPREADSHEET_URL_HERE"}";`,
+          );
+          if (sheet) L.push(`const SOURCE_TAB_${i + 1}   = "${sheet}";`);
+          L.push(`const SOURCE_RANGE_${i + 1} = "${range}";`);
+        });
+
+        if (imports.length === 0) {
+          L.push(`const SOURCE_TAB   = "Sheet1";   // tab your data lives on`);
+        }
+
+        L.push(`const DEST_TAB    = "Sheet1";   // tab to write results into`);
+        L.push(`const DEST_CELL   = "A2";       // top-left cell for output`);
+        L.push(
+          `// ─────────────────────────────────────────────────────────────`,
+        );
+        L.push(``);
+        L.push(`function ${fnName}() {`);
+        L.push(`  const ss   = SpreadsheetApp.getActiveSpreadsheet();`);
+        L.push(`  const dest = ss.getSheetByName(DEST_TAB);`);
+        L.push(``);
+
+        const body = genBody(tree, imports);
+        body.forEach((l) => L.push("  " + l));
+
+        L.push(`}`);
+        L.push(``);
+        L.push(
+          `// ── Optional: run on a schedule ───────────────────────────────`,
+        );
+        L.push(
+          `// Call this once to create an hourly trigger, then delete it.`,
+        );
+        L.push(`function createTrigger() {`);
+        L.push(`  ScriptApp.newTrigger("${fnName}")`);
+        L.push(`    .timeBased()`);
+        L.push(
+          `    .everyHours(1)  // swap to .everyDays(1), .everyWeeks(1), etc.`,
+        );
+        L.push(`    .create();`);
+        L.push(`}`);
+
+        L.push(...writeHelper());
+        return L.join("\n");
+      }
+
+      function genBody(tree, imports) {
+        const L = [];
+        const name = tree.name;
+
+        if (name === "IFERROR") {
+          L.push(
+            `// IFERROR wraps everything — if anything throws, write the fallback`,
+          );
+          L.push(`try {`);
+          genBody(tree.children[0], imports).forEach((l) => L.push("  " + l));
+          L.push(`} catch(e) {`);
+          L.push(`  writeResult(dest, [[${tree.rawArgs[1] || '"Error"'}]]);`);
+          L.push(`  Logger.log("Caught error: " + e.message);`);
+          L.push(`}`);
+          return L;
+        }
+
+        if (name === "FILTER") {
+          const imp = imports[0];
+          if (imp) {
+            L.push(`// Pull raw data from external sheet`);
+            L.push(`const srcSS   = SpreadsheetApp.openByUrl(SOURCE_URL_1);`);
+            L.push(`const srcTab  = srcSS.getSheetByName(SOURCE_TAB_1);`);
+            L.push(
+              `const rawData = srcTab.getRange(SOURCE_RANGE_1).getValues();`,
+            );
+            L.push(``);
+            L.push(
+              `// Filter: keep rows where column A is not blank (replicates <> "")`,
+            );
+            L.push(
+              `const filtered = rawData.filter(row => row[0] !== "" && row[0] !== null);`,
+            );
+          } else {
+            L.push(`const srcSheet = ss.getSheetByName(SOURCE_TAB);`);
+            L.push(
+              `const rawData  = srcSheet.getRange("A2:A100").getValues();`,
+            );
+            L.push(
+              `const filtered = rawData.filter(row => row[0] !== "" && row[0] !== null);`,
+            );
+          }
+          L.push(``);
+          L.push(
+            `if (filtered.length === 0) { Logger.log("No rows passed the filter."); return; }`,
+          );
+          L.push(`writeResult(dest, filtered);`);
+          L.push(`Logger.log("Wrote " + filtered.length + " filtered rows.");`);
+          return L;
+        }
+
+        if (name === "VLOOKUP" || name === "XLOOKUP") {
+          const lookupCell = tree.rawArgs[0] || "A2";
+          const colNum = parseInt(tree.rawArgs[2]) || 2;
+          const imp = imports[0];
+          L.push(`// Pull lookup table`);
+          if (imp) {
+            L.push(`const srcSS    = SpreadsheetApp.openByUrl(SOURCE_URL_1);`);
+            L.push(`const srcTab   = srcSS.getSheetByName(SOURCE_TAB_1);`);
+            L.push(
+              `const table    = srcTab.getRange(SOURCE_RANGE_1).getValues();`,
+            );
+          } else {
+            L.push(`const srcSheet = ss.getSheetByName(SOURCE_TAB);`);
+            L.push(
+              `const table    = srcSheet.getRange("A2:D100").getValues();`,
+            );
+          }
+          L.push(``);
+          L.push(`// Get the value we're looking up from this sheet`);
+          L.push(
+            `const lookupVal = dest.getRange("${lookupCell}").getValue();`,
+          );
+          L.push(``);
+          L.push(
+            `// Search first column, return column ${colNum} (index ${colNum - 1} in JS)`,
+          );
+          L.push(`const colIdx = ${colNum - 1};`);
+          L.push(`let result = "Not Found";`);
+          L.push(`for (const row of table) {`);
+          L.push(
+            `  if (String(row[0]) === String(lookupVal)) { result = row[colIdx]; break; }`,
+          );
+          L.push(`}`);
+          L.push(``);
+          L.push(`writeResult(dest, [[result]]);`);
+          L.push(`Logger.log("Lookup result: " + result);`);
+          return L;
+        }
+
+        if (name === "SUMIFS" || name === "SUMIF") {
+          const args = tree.rawArgs;
+          L.push(`const srcSheet = ss.getSheetByName(SOURCE_TAB);`);
+          if (name === "SUMIFS") {
+            L.push(
+              `const sumCol  = srcSheet.getRange("${args[0] || "D2:D100"}").getValues().flat();`,
+            );
+            L.push(
+              `const cRange1 = srcSheet.getRange("${args[1] || "A2:A100"}").getValues().flat();`,
+            );
+            L.push(`const cond1   = ${args[2] || '"YOUR_CONDITION"'};`);
+            if (args[3]) {
+              L.push(
+                `const cRange2 = srcSheet.getRange("${args[3]}").getValues().flat();`,
+              );
+              L.push(`const cond2   = ${args[4] || '"YOUR_CONDITION_2"'};`);
+            }
+            L.push(``);
+            L.push(`let total = 0;`);
+            L.push(`for (let i = 0; i < sumCol.length; i++) {`);
+            if (args[3])
+              L.push(
+                `  if (cRange1[i] == cond1 && cRange2[i] == cond2) total += Number(sumCol[i])||0;`,
+              );
+            else
+              L.push(
+                `  if (cRange1[i] == cond1) total += Number(sumCol[i])||0;`,
+              );
+            L.push(`}`);
+          } else {
+            L.push(
+              `const checkCol = srcSheet.getRange("${args[0] || "A2:A100"}").getValues().flat();`,
+            );
+            L.push(`const cond     = ${args[1] || '"YOUR_CONDITION"'};`);
+            L.push(
+              `const sumCol   = srcSheet.getRange("${args[2] || "B2:B100"}").getValues().flat();`,
+            );
+            L.push(`let total = 0;`);
+            L.push(`for (let i = 0; i < checkCol.length; i++) {`);
+            L.push(`  if (checkCol[i] == cond) total += Number(sumCol[i])||0;`);
+            L.push(`}`);
+          }
+          L.push(``);
+          L.push(`writeResult(dest, [[total]]);`);
+          L.push(`Logger.log("${name} total: " + total);`);
+          return L;
+        }
+
+        if (name === "INDEX") {
+          const matchChild = tree.children[1];
+          const lookupRange =
+            matchChild && matchChild.rawArgs
+              ? matchChild.rawArgs[1]
+              : "A2:A100";
+          L.push(
+            `const returnCol  = ss.getSheetByName(SOURCE_TAB).getRange("${tree.rawArgs[0] || "B2:B100"}").getValues().flat();`,
+          );
+          L.push(
+            `const lookupCol  = ss.getSheetByName(SOURCE_TAB).getRange("${lookupRange}").getValues().flat();`,
+          );
+          L.push(
+            `const lookupVal  = dest.getRange("A2").getValue(); // update to your lookup cell`,
+          );
+          L.push(``);
+          L.push(
+            `const idx    = lookupCol.findIndex(v => String(v) === String(lookupVal));`,
+          );
+          L.push(`const result = idx >= 0 ? returnCol[idx] : "Not Found";`);
+          L.push(``);
+          L.push(`writeResult(dest, [[result]]);`);
+          L.push(`Logger.log("INDEX/MATCH result: " + result);`);
+          return L;
+        }
+
+        if (name === "IFS") {
+          const args = tree.rawArgs;
+          L.push(
+            `const checkVal = dest.getRange("A2").getValue(); // update to your source cell`,
+          );
+          L.push(`let result = "";`);
+          L.push(``);
+          for (let i = 0; i < args.length - 1; i += 2) {
+            const cond = args[i].replace(/\bA2\b/g, "checkVal");
+            const val = args[i + 1];
+            if (i === 0) L.push(`if (${cond}) {`);
+            else if (args[i] === "TRUE")
+              L.push(`} else {  // TRUE = default fallback`);
+            else L.push(`} else if (${cond}) {`);
+            L.push(`  result = ${val};`);
+          }
+          L.push(`}`);
+          L.push(``);
+          L.push(`writeResult(dest, [[result]]);`);
+          L.push(`Logger.log("IFS result: " + result);`);
+          return L;
+        }
+
+        // generic
+        L.push(`// No specific converter for ${name} yet`);
+        L.push(
+          `// Pull your data with srcSheet.getRange("A2:Z100").getValues()`,
+        );
+        L.push(`// Apply your logic, then call writeResult(dest, yourData)`);
+        return L;
+      }
+
+      function highlight(code) {
+        return code
+          .split("\n")
+          .map((line) => {
+            if (line.trim().startsWith("//"))
+              return `<span class="cm">${esc(line)}</span>`;
+
+            // escape AFTER applying spans, not before
+            let l = line
+              .replace(/&/g, "&amp;")
+              .replace(/</g, "&lt;")
+              .replace(/>/g, "&gt;");
+
+            // now inject spans — these use single quotes so escaping doesn't touch them
+            l = l.replace(
+              /\b(const|let|var|function|return|if|else|for|of|try|catch|break|true|false|null|undefined)\b/g,
+              `<span class='ck'>$1</span>`,
+            );
+            l = l.replace(
+              /\b(SpreadsheetApp|Logger|ScriptApp|String|Number|Array)\b/g,
+              `<span class='cf'>$1</span>`,
+            );
+            l = l.replace(/"([^"]*)"/g, `<span class='cs'>"$1"</span>`);
+
+            return l;
+          })
+          .join("\n");
+      }
+
+      function runAll() {
+        uid = 0;
+        const raw = document.getElementById("fin").value.trim();
+        const out = document.getElementById("output");
+        if (!raw) {
+          out.innerHTML = `<div class="error-box">Paste a formula first.</div>`;
+          return;
+        }
+        try {
+          let f = raw;
+          if (f.startsWith("=")) f = f.slice(1);
+          const tree = parseExpr(f);
+          if (tree.type === "val") {
+            out.innerHTML = `<div class="summary">Looks like a plain value, not a formula: <code>${esc(raw)}</code></div>`;
+            return;
+          }
+          const fns = [...new Set(allFns(tree))];
+          const summary = `<div class="summary">Uses <strong>${fns.join(", ")}</strong>. Outermost function is <strong>${tree.name}</strong> — ${esc(tree.info.desc.toLowerCase())}.</div>`;
+          const script = generateScript(tree, raw);
+          window._script = script;
+          out.innerHTML = `
+      <div class="tabs">
+        <div class="tab active" onclick="switchTab('parse',this)">Formula breakdown</div>
+        <div class="tab" onclick="switchTab('script',this)">Apps Script code</div>
+      </div>
+      <div class="tab-panel active" id="tab-parse">${summary}${renderNode(tree, 0)}</div>
+      <div class="tab-panel" id="tab-script">
+        <div class="script-wrap" style="margin-top:1rem">
+          <button class="copy-btn" onclick="copyScript()">Copy</button>
+          <pre id="scode">${highlight(script)}</pre>
+        </div>
+      </div>`;
+        } catch (e) {
+          out.innerHTML = `<div class="error-box">Could not parse: ${esc(e.message)}</div>`;
+        }
+      }
+
+      function switchTab(name, el) {
+        document
+          .querySelectorAll(".tab")
+          .forEach((t) => t.classList.remove("active"));
+        document
+          .querySelectorAll(".tab-panel")
+          .forEach((p) => p.classList.remove("active"));
+        el.classList.add("active");
+        document.getElementById("tab-" + name).classList.add("active");
+      }
+
+      function copyScript() {
+        if (!window._script) return;
+        // strip any HTML tags before copying
+        const clean = window._script.replace(/<[^>]*>/g, "");
+        navigator.clipboard.writeText(clean).then(() => {
+          const b = document.querySelector(".copy-btn");
+          b.textContent = "Copied!";
+          setTimeout(() => (b.textContent = "Copy"), 2000);
+        });
+      }
+
+      function clearAll() {
+        document.getElementById("fin").value = "";
+        document.getElementById("output").innerHTML = "";
+      }
+      function loadEx(i) {
+        document.getElementById("fin").value = EXAMPLES[i];
+        runAll();
+      }
+      document.addEventListener("DOMContentLoaded", () => {
+        document.getElementById("fin").addEventListener("keydown", (e) => {
+          if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) runAll();
+        });
+      });
+    </script>
+  </body>
+</html>
